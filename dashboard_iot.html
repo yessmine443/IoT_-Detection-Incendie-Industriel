@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FireGuard IoT v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+
+:root {
+  --bg: #04080f;
+  --bg2: #080e1a;
+  --panel: #0b1422;
+  --panel2: #0f1c2e;
+  --border: #152236;
+  --border2: #1e3250;
+  --accent: #00d4ff;
+  --accent2: #0090cc;
+  --danger: #ff2244;
+  --warn: #ff8800;
+  --ok: #00ff88;
+  --ok2: #00cc66;
+  --text: #8ab4d4;
+  --white: #e8f4ff;
+  --mono: 'Share Tech Mono', monospace;
+  --head: 'Rajdhani', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  font-family: var(--head);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated grid background */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+  background-size: 50px 50px;
+  animation: gridMove 20s linear infinite;
+  pointer-events: none; z-index: 0;
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at 20% 50%, rgba(0,144,204,.06) 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 20%, rgba(0,255,136,.04) 0%, transparent 50%);
+  pointer-events: none; z-index: 0;
+}
+@keyframes gridMove { from { background-position: 0 0; } to { background-position: 50px 50px; } }
+
+.wrap { position: relative; z-index: 1; max-width: 1500px; margin: 0 auto; padding: 16px 20px; }
+
+/* ── HEADER ─────────────────────────────────────────────── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 24px;
+  background: linear-gradient(135deg, var(--panel) 0%, var(--panel2) 100%);
+  border: 1px solid var(--border2);
+  border-top: 2px solid var(--accent);
+  margin-bottom: 20px;
+  position: relative; overflow: hidden;
+}
+header::before {
+  content: 'FIREGUARD';
+  position: absolute; right: -20px; top: -10px;
+  font-size: 5rem; font-weight: 700;
+  color: rgba(0,212,255,.03); letter-spacing: 8px;
+  user-select: none; pointer-events: none;
+}
+
+.logo { display: flex; align-items: center; gap: 16px; }
+.logo-icon {
+  width: 46px; height: 46px;
+  background: linear-gradient(135deg, rgba(0,212,255,.15), rgba(0,212,255,.05));
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 0 20px rgba(0,212,255,.3), inset 0 0 20px rgba(0,212,255,.05);
+  animation: logoGlow 3s ease-in-out infinite;
+}
+@keyframes logoGlow {
+  0%,100% { box-shadow: 0 0 20px rgba(0,212,255,.3); }
+  50% { box-shadow: 0 0 40px rgba(0,212,255,.6), 0 0 80px rgba(0,212,255,.2); }
+}
+.logo h1 { font-size: 1.5rem; font-weight: 700; color: var(--white); letter-spacing: 3px; text-transform: uppercase; line-height: 1; }
+.logo p { font-size: .7rem; color: var(--accent); letter-spacing: 4px; text-transform: uppercase; margin-top: 3px; opacity: .8; }
+
+.header-center { display: flex; gap: 30px; }
+.hstat { text-align: center; }
+.hstat-val { font-family: var(--mono); font-size: 1.4rem; color: var(--white); font-weight: 700; }
+.hstat-val.ok { color: var(--ok); }
+.hstat-val.dn { color: var(--danger); text-shadow: 0 0 15px var(--danger); }
+.hstat-val.wn { color: var(--warn); }
+.hstat-label { font-size: .6rem; letter-spacing: 2px; text-transform: uppercase; opacity: .4; margin-top: 2px; }
+
+.header-right { display: flex; align-items: center; gap: 20px; }
+.connection-status { display: flex; align-items: center; gap: 8px; font-size: .75rem; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: dotBlink 2s ease-in-out infinite; }
+.dot.err { background: var(--danger); box-shadow: 0 0 8px var(--danger); animation: none; }
+.dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+@keyframes dotBlink { 0%,100%{opacity:1}50%{opacity:.3} }
+.clock { font-family: var(--mono); font-size: 1.1rem; color: var(--accent); letter-spacing: 2px; }
+
+/* ── INCIDENT BANNER ──────────────────────────────────── */
+.incident-banner {
+  display: none;
+  background: linear-gradient(135deg, rgba(255,34,68,.12), rgba(255,34,68,.06));
+  border: 1px solid var(--danger);
+  border-left: 4px solid var(--danger);
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  align-items: center; gap: 16px;
+  animation: incidentFlash 1s ease-in-out infinite;
+}
+@keyframes incidentFlash { 0%,100%{border-color:var(--danger)}50%{border-color:rgba(255,34,68,.3)} }
+.incident-icon { font-size: 1.6rem; animation: shake .5s ease-in-out infinite; }
+@keyframes shake { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-10deg)} 75%{transform:rotate(10deg)} }
+.incident-text { font-weight: 700; color: var(--danger); letter-spacing: 2px; text-transform: uppercase; font-size: .9rem; }
+.incident-sub { font-size: .75rem; color: rgba(255,34,68,.6); margin-top: 3px; }
+
+/* ── KPI ROW ─────────────────────────────────────────── */
+.kpi-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 20px; }
+
+.kpi {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 14px 16px;
+  position: relative; overflow: hidden;
+  transition: border-color .3s, transform .2s;
+  cursor: default;
+}
+.kpi:hover { transform: translateY(-2px); border-color: var(--border2); }
+.kpi::after {
+  content: ''; position: absolute;
+  bottom: 0; left: 0; right: 0; height: 2px;
+  background: var(--accent);
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .4s ease;
+}
+.kpi:hover::after { transform: scaleX(1); }
+.kpi-label { font-size: .62rem; letter-spacing: 2px; text-transform: uppercase; opacity: .5; margin-bottom: 6px; }
+.kpi-val { font-family: var(--mono); font-size: 1.7rem; color: var(--white); line-height: 1; font-weight: 700; }
+.kpi-val.ok { color: var(--ok); }
+.kpi-val.dn { color: var(--danger); text-shadow: 0 0 15px var(--danger); }
+.kpi-val.wn { color: var(--warn); }
+.kpi-sub { font-size: .65rem; margin-top: 5px; opacity: .35; }
+.kpi-bar { height: 2px; background: rgba(255,255,255,.06); margin-top: 10px; border-radius: 1px; overflow: hidden; }
+.kpi-bar-fill { height: 100%; background: var(--accent); border-radius: 1px; transition: width .5s ease; }
+
+/* ── MAIN LAYOUT ─────────────────────────────────────── */
+.main-layout { display: grid; grid-template-columns: 1fr 380px; gap: 16px; margin-bottom: 16px; }
+.left-col { display: flex; flex-direction: column; gap: 16px; }
+
+/* ── SENSOR CARDS ────────────────────────────────────── */
+.sensors-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.sensor-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 18px;
+  position: relative; overflow: hidden;
+  transition: all .3s;
+}
+.sensor-card::before {
+  content: ''; position: absolute;
+  top: 0; left: 0; width: 3px; bottom: 0;
+  background: var(--ok);
+  transition: background .3s;
+}
+.sensor-card.alert::before { background: var(--danger); }
+.sensor-card.warn::before { background: var(--warn); }
+.sensor-card.alert {
+  border-color: rgba(255,34,68,.4);
+  box-shadow: 0 0 30px rgba(255,34,68,.1);
+  animation: cardFlash 1s ease-in-out infinite;
+}
+.sensor-card.warn { border-color: rgba(255,136,0,.4); }
+@keyframes cardFlash {
+  0%,100%{box-shadow:0 0 20px rgba(255,34,68,.1)}
+  50%{box-shadow:0 0 40px rgba(255,34,68,.25)}
+}
+
+.sc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.sc-name { font-size: .65rem; letter-spacing: 3px; text-transform: uppercase; opacity: .5; }
+.sc-icon { font-size: 1.2rem; }
+.sc-value {
+  font-family: var(--mono); font-size: 2.2rem; font-weight: 700;
+  color: var(--white); line-height: 1; margin-bottom: 8px;
+  transition: color .3s, text-shadow .3s;
+}
+.sc-value.ok { color: var(--ok); }
+.sc-value.alert { color: var(--danger); text-shadow: 0 0 20px var(--danger); }
+.sc-value.warn { color: var(--warn); }
+.sc-unit { font-size: .7rem; opacity: .4; margin-left: 4px; }
+
+/* Gauge arc */
+.gauge-wrap { position: relative; height: 8px; background: rgba(255,255,255,.05); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+.gauge-fill { height: 100%; border-radius: 4px; background: var(--ok); transition: width .6s ease, background .3s; }
+.gauge-fill.alert { background: linear-gradient(90deg, var(--warn), var(--danger)); }
+.gauge-fill.warn { background: var(--warn); }
+.gauge-threshold { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.3); }
+
+.sc-footer { display: flex; justify-content: space-between; font-size: .62rem; opacity: .35; }
+
+/* Humidity full-width */
+.sensor-card.wide { grid-column: span 3; }
+.sensor-card.wide .sc-value { font-size: 1.8rem; }
+
+/* ── CHARTS SECTION ──────────────────────────────────── */
+.charts-section { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.chart-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px;
+}
+.chart-title { font-size: .65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; opacity: .7; }
+.chart-wrap { height: 140px; }
+
+/* ── RIGHT PANEL ─────────────────────────────────────── */
+.right-panel { display: flex; flex-direction: column; gap: 16px; }
+
+/* Alert log */
+.alert-panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 16px;
+  flex: 1;
+  display: flex; flex-direction: column;
+  max-height: 380px;
+}
+.panel-title { font-size: .65rem; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.alert-count { background: var(--danger); color: white; font-size: .6rem; padding: 2px 7px; border-radius: 10px; font-weight: 700; }
+.alert-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.alert-list::-webkit-scrollbar { width: 3px; }
+.alert-list::-webkit-scrollbar-track { background: transparent; }
+.alert-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.alert-item {
+  padding: 9px 11px;
+  border-left: 3px solid var(--danger);
+  background: rgba(255,34,68,.06);
+  animation: alertSlide .3s ease;
+}
+.alert-item.warn { border-left-color: var(--warn); background: rgba(255,136,0,.06); }
+.alert-item.info { border-left-color: var(--accent); background: rgba(0,212,255,.04); }
+@keyframes alertSlide { from{opacity:0;transform:translateX(10px)} to{opacity:1;transform:none} }
+.alert-time { font-size: .6rem; opacity: .4; font-family: var(--mono); margin-bottom: 3px; }
+.alert-msg { font-size: .72rem; color: var(--white); line-height: 1.3; }
+.no-alert { text-align: center; padding: 30px; opacity: .2; font-size: .8rem; }
+
+/* Stats panel */
+.stats-panel { background: var(--panel); border: 1px solid var(--border); padding: 16px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-item { text-align: center; padding: 10px; background: rgba(255,255,255,.02); border: 1px solid var(--border); }
+.stat-val { font-family: var(--mono); font-size: 1.4rem; color: var(--white); font-weight: 700; }
+.stat-val.ok { color: var(--ok); }
+.stat-val.dn { color: var(--danger); }
+.stat-label { font-size: .58rem; letter-spacing: 1px; text-transform: uppercase; opacity: .35; margin-top: 3px; }
+
+/* ── HISTORY TABLE ───────────────────────────────────── */
+.history-section { background: var(--panel); border: 1px solid var(--border); padding: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: .75rem; }
+th { font-size: .6rem; letter-spacing: 2px; text-transform: uppercase; opacity: .35; padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,.03); font-family: var(--mono); }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,.02); }
+.badge { display: inline-block; padding: 2px 8px; font-size: .6rem; letter-spacing: 1px; font-weight: 700; border-radius: 2px; }
+.badge.CRITIQUE { background: rgba(255,34,68,.2); color: var(--danger); border: 1px solid rgba(255,34,68,.4); }
+.badge.ALERTE { background: rgba(255,136,0,.2); color: var(--warn); border: 1px solid rgba(255,136,0,.4); }
+.badge.NORMAL { background: rgba(0,255,136,.1); color: var(--ok); border: 1px solid rgba(0,255,136,.3); }
+
+/* ── CONFIG MODAL ────────────────────────────────────── */
+.modal-bg {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.88);
+  backdrop-filter: blur(6px);
+  z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  background: var(--panel2);
+  border: 1px solid var(--accent);
+  padding: 40px;
+  width: 500px;
+  position: relative;
+  box-shadow: 0 0 60px rgba(0,212,255,.15);
+}
+.modal::before { content: ''; position: absolute; top: -1px; left: 20px; right: 20px; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+.modal h2 { color: var(--white); font-size: 1.2rem; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 6px; }
+.modal-sub { font-size: .75rem; opacity: .4; margin-bottom: 28px; line-height: 1.5; }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: .62rem; letter-spacing: 2px; text-transform: uppercase; opacity: .5; margin-bottom: 6px; }
+.field input, .field select {
+  width: 100%; background: rgba(255,255,255,.04);
+  border: 1px solid var(--border2); color: var(--white);
+  padding: 10px 14px; font-family: var(--mono); font-size: .85rem; outline: none;
+  transition: border-color .2s;
+}
+.field input:focus, .field select:focus { border-color: var(--accent); }
+.field select option { background: var(--panel2); }
+.btn-connect {
+  width: 100%; background: var(--accent); color: var(--bg);
+  border: none; padding: 13px; font-family: var(--head);
+  font-weight: 700; font-size: .9rem; letter-spacing: 3px;
+  text-transform: uppercase; cursor: pointer; margin-top: 8px;
+  transition: opacity .2s, box-shadow .2s;
+}
+.btn-connect:hover { opacity: .9; box-shadow: 0 0 20px rgba(0,212,255,.3); }
+.err-msg { color: var(--danger); font-size: .75rem; margin-top: 10px; display: none; }
+.modal-note { font-size: .62rem; opacity: .25; margin-top: 14px; line-height: 1.6; }
+.loading-dots::after { content:''; animation: dots 1.5s steps(4,end) infinite; }
+@keyframes dots { 0%{content:''} 25%{content:'.'} 50%{content:'..'} 75%{content:'...'} }
+</style>
+</head>
+<body>
+
+<!-- CONFIG MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>🔥 FireGuard IoT</h2>
+    <p class="modal-sub">Entrez vos credentials AWS Academy pour accéder aux données en temps réel. Récupérez-les depuis <strong style="color:var(--accent)">AWS Details</strong> dans le Learner Lab.</p>
+    <div class="field"><label>AWS Access Key ID</label><input type="text" id="inAK" placeholder="ASIA..."></div>
+    <div class="field"><label>AWS Secret Access Key</label><input type="password" id="inSK" placeholder="••••••••••••••••"></div>
+    <div class="field"><label>AWS Session Token (obligatoire avec Academy)</label><input type="password" id="inST" placeholder="IQoJb3JpZ2lu..."></div>
+    <div class="field"><label>Région AWS</label>
+      <select id="inRG">
+        <option value="us-east-1">us-east-1 (US East — défaut Academy)</option>
+        <option value="eu-west-1">eu-west-1 (Europe)</option>
+        <option value="us-west-2">us-west-2 (US West)</option>
+      </select>
+    </div>
+    <div class="field"><label>Nom de la table DynamoDB</label><input type="text" id="inTB" value="iot_donnees"></div>
+    <div class="field"><label>ID du nœud IoT</label><input type="text" id="inND" value="capteur-incendie-node1"></div>
+    <button class="btn-connect" onclick="connect()">Connecter au système →</button>
+    <div class="err-msg" id="errMsg"></div>
+    <p class="modal-note">🔒 Vos credentials ne quittent jamais votre navigateur. Toutes les requêtes sont signées localement (AWS Sig V4) et envoyées directement à DynamoDB.</p>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🔥</div>
+      <div>
+        <h1>FireGuard IoT</h1>
+        <p>Détection précoce d'incendie industriel</p>
+      </div>
+    </div>
+    <div class="header-center">
+      <div class="hstat"><div class="hstat-val ok" id="hStat">NORMAL</div><div class="hstat-label">État système</div></div>
+      <div class="hstat"><div class="hstat-val" id="hTotal" style="color:var(--accent)">—</div><div class="hstat-label">Mesures</div></div>
+      <div class="hstat"><div class="hstat-val dn" id="hCrit">0</div><div class="hstat-label">Incidents</div></div>
+    </div>
+    <div class="header-right">
+      <div class="connection-status">
+        <div class="dot" id="dot"></div>
+        <span id="connLabel">Connexion...</span>
+      </div>
+      <div>
+        <div class="clock" id="clock">--:--:--</div>
+        <div style="font-size:.6rem;opacity:.35;text-align:right">MAJ toutes les 2s</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- INCIDENT BANNER -->
+  <div class="incident-banner" id="incBanner">
+    <div class="incident-icon">🚨</div>
+    <div>
+      <div class="incident-text">Incident critique détecté</div>
+      <div class="incident-sub" id="incDetail">Actions automatiques déclenchées</div>
+    </div>
+  </div>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-label">Température</div><div class="kpi-val ok" id="kT">—</div><div class="kpi-sub">Seuil: 85°C</div><div class="kpi-bar"><div class="kpi-bar-fill" id="kTb" style="width:0%;background:var(--ok)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Gaz (PPM)</div><div class="kpi-val ok" id="kG">—</div><div class="kpi-sub">Seuil: 400 PPM</div><div class="kpi-bar"><div class="kpi-bar-fill" id="kGb" style="width:0%;background:var(--ok)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Fumée</div><div class="kpi-val ok" id="kF">—</div><div class="kpi-sub">Seuil: 0.5</div><div class="kpi-bar"><div class="kpi-bar-fill" id="kFb" style="width:0%;background:var(--ok)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Vibration</div><div class="kpi-val ok" id="kV">—</div><div class="kpi-sub">Seuil: 5.0 m/s²</div><div class="kpi-bar"><div class="kpi-bar-fill" id="kVb" style="width:0%;background:var(--ok)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Humidité</div><div class="kpi-val ok" id="kH">—</div><div class="kpi-sub">Normal: 40–70%</div><div class="kpi-bar"><div class="kpi-bar-fill" id="kHb" style="width:0%;background:var(--accent)"></div></div></div>
+    <div class="kpi"><div class="kpi-label">Nœud actif</div><div class="kpi-val" id="kN" style="font-size:.95rem;color:var(--accent)">—</div><div class="kpi-sub">ID capteur</div></div>
+  </div>
+
+  <div class="main-layout">
+    <div class="left-col">
+
+      <!-- SENSOR CARDS -->
+      <div class="sensors-grid">
+        <div class="sensor-card" id="scT">
+          <div class="sc-header"><span class="sc-name">Température</span><span class="sc-icon">🌡️</span></div>
+          <div class="sc-value" id="svT">—<span class="sc-unit">°C</span></div>
+          <div class="gauge-wrap"><div class="gauge-fill" id="gT" style="width:0%"></div><div class="gauge-threshold" style="left:65.4%"></div></div>
+          <div class="sc-footer"><span>Min: <span id="minT">—</span></span><span>Max: <span id="maxT">—</span></span></div>
+        </div>
+        <div class="sensor-card" id="scG">
+          <div class="sc-header"><span class="sc-name">Gaz</span><span class="sc-icon">💨</span></div>
+          <div class="sc-value" id="svG">—<span class="sc-unit">PPM</span></div>
+          <div class="gauge-wrap"><div class="gauge-fill" id="gG" style="width:0%"></div><div class="gauge-threshold" style="left:40%"></div></div>
+          <div class="sc-footer"><span>Min: <span id="minG">—</span></span><span>Max: <span id="maxG">—</span></span></div>
+        </div>
+        <div class="sensor-card" id="scF">
+          <div class="sc-header"><span class="sc-name">Fumée</span><span class="sc-icon">🔴</span></div>
+          <div class="sc-value" id="svF">—<span class="sc-unit"></span></div>
+          <div class="gauge-wrap"><div class="gauge-fill" id="gF" style="width:0%"></div><div class="gauge-threshold" style="left:50%"></div></div>
+          <div class="sc-footer"><span>Min: <span id="minF">—</span></span><span>Max: <span id="maxF">—</span></span></div>
+        </div>
+        <div class="sensor-card" id="scV">
+          <div class="sc-header"><span class="sc-name">Vibration</span><span class="sc-icon">📳</span></div>
+          <div class="sc-value" id="svV">—<span class="sc-unit">m/s²</span></div>
+          <div class="gauge-wrap"><div class="gauge-fill" id="gV" style="width:0%"></div><div class="gauge-threshold" style="left:33.3%"></div></div>
+          <div class="sc-footer"><span>Min: <span id="minV">—</span></span><span>Max: <span id="maxV">—</span></span></div>
+        </div>
+        <div class="sensor-card" id="scH">
+          <div class="sc-header"><span class="sc-name">Humidité</span><span class="sc-icon">💧</span></div>
+          <div class="sc-value" id="svH">—<span class="sc-unit">%</span></div>
+          <div class="gauge-wrap"><div class="gauge-fill" id="gH" style="width:0%;background:var(--accent)"></div></div>
+          <div class="sc-footer"><span>Normal: 40–70%</span><span>Min: <span id="minH">—</span> / Max: <span id="maxH">—</span></span></div>
+        </div>
+        <div class="sensor-card" id="scStatus" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+          <div style="font-size:3rem;margin-bottom:8px" id="statusEmoji">⏳</div>
+          <div class="sc-value" id="statusText" style="font-size:1.1rem">EN ATTENTE</div>
+          <div style="font-size:.65rem;opacity:.35;margin-top:6px;letter-spacing:2px">STATUT GLOBAL</div>
+        </div>
+      </div>
+
+      <!-- CHARTS -->
+      <div class="charts-section">
+        <div class="chart-card">
+          <div class="chart-title">📈 Température — historique temps réel</div>
+          <div class="chart-wrap"><canvas id="chartT"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">📈 Gaz (PPM) — historique temps réel</div>
+          <div class="chart-wrap"><canvas id="chartG"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">📈 Fumée — historique temps réel</div>
+          <div class="chart-wrap"><canvas id="chartF"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">📈 Vibration — historique temps réel</div>
+          <div class="chart-wrap"><canvas id="chartV"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <div class="alert-panel">
+        <div class="panel-title">
+          ⚡ Journal des alertes
+          <span class="alert-count" id="alertCount" style="display:none">0</span>
+        </div>
+        <div class="alert-list" id="alertList">
+          <div class="no-alert">En attente de données...</div>
+        </div>
+      </div>
+      <div class="stats-panel">
+        <div class="panel-title" style="margin-bottom:12px">📊 Statistiques session</div>
+        <div class="stat-grid">
+          <div class="stat-item"><div class="stat-val ok" id="stNormal">0</div><div class="stat-label">Normal</div></div>
+          <div class="stat-item"><div class="stat-val" style="color:var(--warn)" id="stAlerte">0</div><div class="stat-label">Alerte</div></div>
+          <div class="stat-item"><div class="stat-val dn" id="stCritique">0</div><div class="stat-label">Critique</div></div>
+          <div class="stat-item"><div class="stat-val" style="color:var(--accent)" id="stTotal">0</div><div class="stat-label">Total</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY TABLE -->
+  <div class="history-section">
+    <div class="panel-title" style="font-size:.65rem;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)">📋 Historique récent (20 dernières mesures)</div>
+    <table>
+      <thead><tr><th>Heure</th><th>Temp °C</th><th>Gaz PPM</th><th>Fumée</th><th>Vibration</th><th>Humidité %</th><th>Statut</th></tr></thead>
+      <tbody id="histBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- AUDIO ALERT -->
+<audio id="alertSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFh..." type="audio/wav">
+</audio>
+
+<script>
+// ── AWS Sig V4 ──────────────────────────────────────────────────────
+async function sha256(msg) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey('raw', key, {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
+}
+function toHex(b) { return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+
+async function awsFetch(region, ak, sk, st, target, payload) {
+  const now = new Date();
+  const amz  = now.toISOString().replace(/[:\-]|\.\d{3}/g,'').slice(0,15)+'Z';
+  const date = amz.slice(0,8);
+  const host = `dynamodb.${region}.amazonaws.com`;
+  const url  = `https://${host}/`;
+
+  const bodyHash = await sha256(payload);
+  const hdrs = {'content-type':'application/x-amz-json-1.0','host':host,'x-amz-date':amz,'x-amz-target':target};
+  if (st) hdrs['x-amz-security-token'] = st;
+
+  const signed = Object.keys(hdrs).sort();
+  const canonHdrs = signed.map(k=>`${k}:${hdrs[k]}`).join('\n')+'\n';
+  const signedStr = signed.join(';');
+  const canonical = `POST\n/\n\n${canonHdrs}\n${signedStr}\n${bodyHash}`;
+
+  const scope = `${date}/${region}/dynamodb/aws4_request`;
+  const sts   = `AWS4-HMAC-SHA256\n${amz}\n${scope}\n${await sha256(canonical)}`;
+
+  const kDate = await hmac(new TextEncoder().encode('AWS4'+sk), date);
+  const kReg  = await hmac(kDate, region);
+  const kSvc  = await hmac(kReg, 'dynamodb');
+  const kSign = await hmac(kSvc, 'aws4_request');
+  const sig   = toHex(await hmac(kSign, sts));
+
+  const fetchHdrs = {
+    'Content-Type': hdrs['content-type'],
+    'X-Amz-Date': amz,
+    'X-Amz-Target': target,
+    'Authorization': `AWS4-HMAC-SHA256 Credential=${ak}/${scope}, SignedHeaders=${signedStr}, Signature=${sig}`
+  };
+  if (st) fetchHdrs['X-Amz-Security-Token'] = st;
+
+  const r = await fetch(url, {method:'POST', headers:fetchHdrs, body:payload});
+  if (!r.ok) { const t=await r.text(); throw new Error(`${r.status}: ${t}`); }
+  return r.json();
+}
+
+// ── Config ─────────────────────────────────────────────────────────
+let C = {};
+
+async function connect() {
+  const ak=document.getElementById('inAK').value.trim();
+  const sk=document.getElementById('inSK').value.trim();
+  const st=document.getElementById('inST').value.trim();
+  const rg=document.getElementById('inRG').value;
+  const tb=document.getElementById('inTB').value.trim();
+  const nd=document.getElementById('inND').value.trim();
+
+  if(!ak||!sk){showErr('Access Key ID et Secret Access Key sont requis.');return;}
+
+  const btn=document.querySelector('.btn-connect');
+  btn.textContent='Connexion en cours...'; btn.disabled=true;
+
+  C={ak,sk,st,rg,tb,nd};
+  try {
+    await fetchData();
+    document.getElementById('modalBg').style.display='none';
+    startDashboard();
+  } catch(e) {
+    showErr('Erreur: '+e.message+'. Vérifiez vos credentials et le Session Token.');
+    btn.textContent='Connecter au système →'; btn.disabled=false;
+  }
+}
+function showErr(m){const e=document.getElementById('errMsg');e.textContent=m;e.style.display='block';}
+
+// ── State ──────────────────────────────────────────────────────────
+const SEUILS={temperature:85,gaz:400,fumee:0.5,vibration:5};
+const MAXI  ={temperature:130,gaz:1000,fumee:1,vibration:15};
+let alertLog=[], stats={NORMAL:0,ALERTE:0,CRITIQUE:0}, critCount=0;
+let histT=[], histG=[], histF=[], histV=[], histLabels=[];
+const MAX_HIST=40;
+let sessionMin={temperature:999,gaz:999,fumee:999,vibration:999,humidite:999};
+let sessionMax={temperature:-999,gaz:-999,fumee:-999,vibration:-999,humidite:-999};
+
+// ── Charts ─────────────────────────────────────────────────────────
+const chartCfg = (color, seuil) => ({
+  type:'line',
+  data:{labels:[],datasets:[{
+    data:[],borderColor:color,backgroundColor:color+'22',
+    borderWidth:1.5,fill:true,tension:.3,pointRadius:0,pointHoverRadius:3
+  }]},
+  options:{
+    responsive:true,maintainAspectRatio:false,animation:false,
+    plugins:{legend:{display:false},tooltip:{enabled:true,mode:'index',intersect:false,
+      callbacks:{label:ctx=>`${ctx.parsed.y.toFixed(2)}`}}},
+    scales:{
+      x:{display:false,grid:{display:false}},
+      y:{display:true,grid:{color:'rgba(255,255,255,.04)'},
+         ticks:{color:'rgba(255,255,255,.25)',font:{size:9},maxTicksLimit:4},
+         border:{display:false}}
+    },
+    elements:{line:{borderCapStyle:'round'}},
+    plugins2: seuil ? [{
+      afterDraw(chart){
+        const yScale=chart.scales.y;
+        const yPx=yScale.getPixelForValue(seuil);
+        const ctx2=chart.ctx;
+        ctx2.save();
+        ctx2.strokeStyle='rgba(255,34,68,.5)';
+        ctx2.lineWidth=1;
+        ctx2.setLineDash([4,4]);
+        ctx2.beginPath();
+        ctx2.moveTo(chart.chartArea.left,yPx);
+        ctx2.lineTo(chart.chartArea.right,yPx);
+        ctx2.stroke();
+        ctx2.restore();
+      }
+    }] : []
+  }
+});
+
+let charts={};
+function initCharts(){
+  charts.T=new Chart(document.getElementById('chartT'), chartCfg('#ff6644',85));
+  charts.G=new Chart(document.getElementById('chartG'), chartCfg('#ffaa00',400));
+  charts.F=new Chart(document.getElementById('chartF'), chartCfg('#aa44ff',0.5));
+  charts.V=new Chart(document.getElementById('chartV'), chartCfg('#00ccff',5));
+}
+
+function pushChart(chart, label, val, color, seuil) {
+  chart.data.labels.push(label);
+  chart.data.datasets[0].data.push(val);
+  if(chart.data.labels.length>MAX_HIST){
+    chart.data.labels.shift();
+    chart.data.datasets[0].data.shift();
+  }
+  const overSeuil = val > seuil;
+  chart.data.datasets[0].borderColor = overSeuil ? '#ff2244' : color;
+  chart.data.datasets[0].backgroundColor = overSeuil ? '#ff224422' : color+'22';
+  chart.update('none');
+}
+
+// ── Helpers ────────────────────────────────────────────────────────
+function lv(p,v){return parseFloat(v)>(SEUILS[p]||999)?'alert':'ok';}
+
+function setKpi(id, barId, val, param, decimals=2) {
+  const v=parseFloat(val)||0;
+  const l=lv(param,v);
+  const el=document.getElementById(id);
+  el.textContent=v.toFixed(decimals);
+  el.className='kpi-val '+(l==='alert'?'dn':'ok');
+  const pct=Math.min((v/(MAXI[param]||100))*100,100);
+  const bar=document.getElementById(barId);
+  bar.style.width=pct+'%';
+  bar.style.background=l==='alert'?'var(--danger)':'var(--ok)';
+}
+
+function setCard(cardId, valId, gaugeId, minId, maxId, rawVal, param) {
+  const v=parseFloat(rawVal)||0;
+  const l=lv(param,v);
+  const card=document.getElementById(cardId);
+  card.className='sensor-card '+(l==='alert'?'alert':'');
+  const ve=document.getElementById(valId);
+  ve.className='sc-value '+(l==='alert'?'alert':'ok');
+  const valText=ve.childNodes[0];
+  if(valText && valText.nodeType===3) valText.textContent=v.toFixed(2);
+  const pct=Math.min((v/(MAXI[param]||100))*100,100);
+  const gauge=document.getElementById(gaugeId);
+  gauge.style.width=pct+'%';
+  gauge.className='gauge-fill '+(l==='alert'?'alert':'');
+  // min/max
+  if(v<sessionMin[param]) sessionMin[param]=v;
+  if(v>sessionMax[param]) sessionMax[param]=v;
+  if(minId) document.getElementById(minId).textContent=sessionMin[param].toFixed(2);
+  if(maxId) document.getElementById(maxId).textContent=sessionMax[param].toFixed(2);
+}
+
+function addAlert(msg,type='danger'){
+  if(alertLog.find(x=>x.msg===msg))return;
+  alertLog.unshift({time:new Date().toLocaleTimeString('fr-FR'),msg,type});
+  if(alertLog.length>50)alertLog.pop();
+  renderAlerts();
+  // Alert sound (beep via AudioContext)
+  if(type==='danger') playBeep();
+}
+
+function playBeep(){
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const osc=ctx.createOscillator();
+    const gain=ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type='square'; osc.frequency.value=880;
+    gain.gain.setValueAtTime(.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime+.4);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime+.4);
+  }catch(e){}
+}
+
+function renderAlerts(){
+  const list=document.getElementById('alertList');
+  const count=document.getElementById('alertCount');
+  if(alertLog.length===0){
+    list.innerHTML='<div class="no-alert">✅ Aucune alerte active</div>';
+    count.style.display='none'; return;
+  }
+  count.style.display='inline'; count.textContent=alertLog.length;
+  list.innerHTML=alertLog.slice(0,20).map(a=>`
+    <div class="alert-item ${a.type==='danger'?'':'warn'}">
+      <div class="alert-time">${a.time}</div>
+      <div class="alert-msg">${a.msg}</div>
+    </div>`).join('');
+}
+
+function updateStatus(niveau){
+  const dot=document.getElementById('dot');
+  const hStat=document.getElementById('hStat');
+  const hCrit=document.getElementById('hCrit');
+  const ib=document.getElementById('incBanner');
+  const emoji=document.getElementById('statusEmoji');
+  const stText=document.getElementById('statusText');
+
+  if(niveau==='CRITIQUE'){
+    dot.style.cssText='width:12px;height:12px;border-radius:50%;background:#ff2244;box-shadow:0 0 12px #ff2244';
+    hStat.textContent='CRITIQUE'; hStat.className='hstat-val dn';
+    ib.style.display='flex'; critCount++;
+    hCrit.textContent=critCount;
+    emoji.textContent='🚨'; stText.textContent='CRITIQUE'; stText.className='sc-value alert';
+  } else if(niveau==='ALERTE'){
+    dot.style.cssText='width:12px;height:12px;border-radius:50%;background:#ff8800;box-shadow:0 0 12px #ff8800';
+    hStat.textContent='ALERTE'; hStat.className='hstat-val wn';
+    ib.style.display='none';
+    emoji.textContent='⚠️'; stText.textContent='ALERTE'; stText.className='sc-value warn';
+  } else {
+    dot.style.cssText='width:12px;height:12px;border-radius:50%;background:#00ff88;box-shadow:0 0 10px #00ff88;animation:dotBlink 2s ease-in-out infinite';
+    hStat.textContent='NORMAL'; hStat.className='hstat-val ok';
+    ib.style.display='none';
+    emoji.textContent='✅'; stText.textContent='NORMAL'; stText.className='sc-value ok';
+  }
+
+  stats[niveau]=(stats[niveau]||0)+1;
+  document.getElementById('stNormal').textContent=stats['NORMAL']||0;
+  document.getElementById('stAlerte').textContent=stats['ALERTE']||0;
+  document.getElementById('stCritique').textContent=stats['CRITIQUE']||0;
+  document.getElementById('stTotal').textContent=(stats['NORMAL']||0)+(stats['ALERTE']||0)+(stats['CRITIQUE']||0);
+}
+
+function renderHistory(items){
+  document.getElementById('histBody').innerHTML=items.slice(0,20).map(i=>{
+    const n=i.niveau||'NORMAL';
+    return `<tr>
+      <td>${(i.timestamp||'').slice(11,19)}</td>
+      <td>${parseFloat(i.temperature||0).toFixed(2)}</td>
+      <td>${parseFloat(i.gaz||0).toFixed(1)}</td>
+      <td>${parseFloat(i.fumee||0).toFixed(3)}</td>
+      <td>${parseFloat(i.vibration||0).toFixed(3)}</td>
+      <td>${parseFloat(i.humidite||0).toFixed(1)}</td>
+      <td><span class="badge ${n}">${n}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Data fetch ──────────────────────────────────────────────────────
+async function fetchData(){
+  const payload=JSON.stringify({
+    TableName:C.tb,
+    KeyConditionExpression:'node_id = :n',
+    ExpressionAttributeValues:{':n':{S:C.nd}},
+    ScanIndexForward:false, Limit:20
+  });
+  const data=await awsFetch(C.rg,C.ak,C.sk,C.st,'DynamoDB_20120810.Query',payload);
+  return data.Items||[];
+}
+
+function parseItem(item){
+  // Items can be raw (from Python server) or DynamoDB JSON format
+  const get=(k)=>{
+    if(!item[k]) return '0';
+    if(typeof item[k]==='object' && item[k].S) return item[k].S;
+    if(typeof item[k]==='object' && item[k].N) return item[k].N;
+    return String(item[k]);
+  };
+  return {
+    timestamp: get('timestamp'),
+    temperature: get('temperature'),
+    gaz: get('gaz'),
+    fumee: get('fumee'),
+    vibration: get('vibration'),
+    humidite: get('humidite'),
+    niveau: get('niveau'),
+    alertes: get('alertes'),
+    node_id: get('node_id')
+  };
+}
+
+let lastTimestamp='';
+
+async function refresh(){
+  try{
+    const items=await fetchData();
+    if(!items.length) return;
+
+    const rawLatest=items[0];
+    const d=parseItem(rawLatest);
+
+    // Skip if same data
+    if(d.timestamp===lastTimestamp) return;
+    lastTimestamp=d.timestamp;
+
+    const label=d.timestamp.slice(11,19);
+    const n=d.niveau||'NORMAL';
+
+    // KPIs
+    setKpi('kT','kTb',d.temperature,'temperature');
+    setKpi('kG','kGb',d.gaz,'gaz',1);
+    setKpi('kF','kFb',d.fumee,'fumee',3);
+    setKpi('kV','kVb',d.vibration,'vibration',3);
+    document.getElementById('kH').textContent=parseFloat(d.humidite||0).toFixed(1);
+    document.getElementById('kN').textContent=d.node_id.replace('capteur-incendie-','');
+    document.getElementById('hTotal').textContent=items.length;
+
+    // Sensor cards
+    setCard('scT','svT','gT','minT','maxT',d.temperature,'temperature');
+    setCard('scG','svG','gG','minG','maxG',d.gaz,'gaz');
+    setCard('scF','svF','gF','minF','maxF',d.fumee,'fumee');
+    setCard('scV','svV','gV','minV','maxV',d.vibration,'vibration');
+    setCard('scH','svH','gH','minH','maxH',d.humidite,'humidite');
+    document.getElementById('kHb').style.width=Math.min(parseFloat(d.humidite||0),100)+'%';
+
+    // Charts
+    pushChart(charts.T, label, parseFloat(d.temperature), '#ff6644', 85);
+    pushChart(charts.G, label, parseFloat(d.gaz), '#ffaa00', 400);
+    pushChart(charts.F, label, parseFloat(d.fumee), '#aa44ff', 0.5);
+    pushChart(charts.V, label, parseFloat(d.vibration), '#00ccff', 5);
+
+    // Status
+    updateStatus(n);
+
+    // Alerts
+    try{
+      const als=JSON.parse(d.alertes||'[]');
+      als.forEach(a=>addAlert(a,'danger'));
+    }catch(e){}
+    if(n==='NORMAL' && alertLog.length===0) renderAlerts();
+
+    // History
+    renderHistory(items.map(parseItem));
+
+    // Connection indicator
+    document.getElementById('dot').style.background='#00ff88';
+    document.getElementById('connLabel').textContent='Connecté • '+d.node_id;
+
+  }catch(e){
+    console.error('Erreur refresh:',e);
+    document.getElementById('dot').style.cssText='width:12px;height:12px;border-radius:50%;background:#ff2244;box-shadow:0 0 8px #ff2244';
+    document.getElementById('connLabel').textContent='Erreur connexion';
+  }
+}
+
+function startDashboard(){
+  initCharts();
+  refresh();
+  setInterval(refresh, 2000);
+}
+
+// Clock
+setInterval(()=>{
+  document.getElementById('clock').textContent=new Date().toLocaleTimeString('fr-FR');
+},1000);
+</script>
+</body>
+</html>
